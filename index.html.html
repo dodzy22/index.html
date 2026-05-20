@@ -1,0 +1,353 @@
+
+<h2 class="sr-only">Live Quality Monitoring Dashboard for Call Center QA</h2>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.dash { padding: 1rem 0; }
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 8px; }
+.topbar-left { display: flex; align-items: center; gap: 10px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: #1D9E75; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.live-label { font-size: 12px; color: var(--color-text-secondary); font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+.shift-label { font-size: 13px; color: var(--color-text-secondary); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+.metric-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 14px 16px; }
+.metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 6px; }
+.metric-value { font-size: 24px; font-weight: 500; color: var(--color-text-primary); }
+.metric-value.good { color: #0F6E56; }
+.metric-value.warn { color: #854F0B; }
+.metric-value.bad { color: #A32D2D; }
+.metric-sub { font-size: 11px; color: var(--color-text-secondary); margin-top: 4px; }
+
+.main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 1.5rem; }
+@media (max-width: 520px) { .main-grid { grid-template-columns: 1fr; } }
+
+.card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; }
+.card-title { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+
+.agent-list { display: flex; flex-direction: column; gap: 8px; }
+.agent-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--border-radius-md); background: var(--color-background-secondary); cursor: pointer; transition: background 0.15s; }
+.agent-row:hover { background: var(--color-background-tertiary); }
+.agent-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; flex-shrink: 0; }
+.av-green { background: #E1F5EE; color: #0F6E56; }
+.av-amber { background: #FAEEDA; color: #854F0B; }
+.av-red { background: #FCEBEB; color: #A32D2D; }
+.agent-info { flex: 1; min-width: 0; }
+.agent-name { font-size: 13px; font-weight: 500; color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-status { font-size: 11px; color: var(--color-text-secondary); }
+.agent-score { font-size: 13px; font-weight: 500; }
+.score-good { color: #0F6E56; }
+.score-warn { color: #854F0B; }
+.score-bad { color: #A32D2D; }
+.flag-btn { background: none; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 4px 8px; font-size: 11px; color: var(--color-text-secondary); cursor: pointer; display: flex; align-items: center; gap: 4px; transition: all 0.15s; }
+.flag-btn:hover { background: #FCEBEB; border-color: #F09595; color: #A32D2D; }
+
+.error-feed { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+.error-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-tertiary); }
+.error-item.sev-high { border-left: 3px solid #E24B4A; }
+.error-item.sev-med { border-left: 3px solid #EF9F27; }
+.error-item.sev-low { border-left: 3px solid #1D9E75; }
+.error-icon { font-size: 16px; margin-top: 1px; flex-shrink: 0; }
+.error-text { flex: 1; min-width: 0; }
+.error-agent { font-size: 12px; font-weight: 500; color: var(--color-text-primary); }
+.error-desc { font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+.error-time { font-size: 11px; color: var(--color-text-secondary); white-space: nowrap; }
+.error-badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; }
+.badge-high { background: #FCEBEB; color: #A32D2D; }
+.badge-med { background: #FAEEDA; color: #854F0B; }
+.badge-low { background: #E1F5EE; color: #0F6E56; }
+
+.flag-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; align-items: center; justify-content: center; }
+.flag-modal.open { display: flex; }
+.modal-box { background: var(--color-background-primary); border-radius: var(--border-radius-lg); border: 0.5px solid var(--color-border-tertiary); padding: 1.5rem; width: 340px; max-width: 95vw; }
+.modal-title { font-size: 15px; font-weight: 500; margin-bottom: 1rem; }
+.modal-field { margin-bottom: 12px; }
+.modal-field label { font-size: 12px; color: var(--color-text-secondary); display: block; margin-bottom: 4px; }
+.modal-field select, .modal-field textarea { width: 100%; }
+.modal-field textarea { height: 70px; resize: none; }
+.modal-actions { display: flex; gap: 8px; margin-top: 1rem; }
+.btn-primary { background: #0F6E56; color: #fff; border: none; border-radius: var(--border-radius-md); padding: 8px 16px; font-size: 13px; cursor: pointer; flex: 1; }
+.btn-primary:hover { background: #085041; }
+.btn-cancel { background: none; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 8px 16px; font-size: 13px; cursor: pointer; color: var(--color-text-secondary); }
+.notif { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #0F6E56; color: #fff; padding: 10px 16px; border-radius: var(--border-radius-md); font-size: 13px; z-index: 200; opacity: 0; transition: opacity 0.3s; pointer-events: none; display: flex; align-items: center; gap: 8px; }
+.notif.show { opacity: 1; }
+
+.chart-wrap { position: relative; width: 100%; height: 160px; }
+.pattern-row { display: flex; flex-direction: column; gap: 6px; }
+.pattern-item { display: flex; align-items: center; gap: 8px; }
+.pattern-label { font-size: 12px; color: var(--color-text-secondary); width: 120px; flex-shrink: 0; }
+.pattern-bar-wrap { flex: 1; height: 8px; background: var(--color-background-secondary); border-radius: 4px; overflow: hidden; }
+.pattern-bar { height: 100%; border-radius: 4px; transition: width 0.5s; }
+.pattern-count { font-size: 12px; color: var(--color-text-secondary); width: 20px; text-align: right; }
+</style>
+
+<div class="dash">
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="live-dot"></div>
+      <span class="live-label">Live monitoring</span>
+    </div>
+    <span class="shift-label" id="clock-label">Morning shift · <span id="clock"></span></span>
+  </div>
+
+  <div class="metrics">
+    <div class="metric-card">
+      <div class="metric-label">Calls monitored</div>
+      <div class="metric-value" id="m-calls">47</div>
+      <div class="metric-sub">today</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Flags raised</div>
+      <div class="metric-value warn" id="m-flags">6</div>
+      <div class="metric-sub">3 resolved</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Avg quality score</div>
+      <div class="metric-value good" id="m-score">84%</div>
+      <div class="metric-sub">↑ 3% vs yesterday</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Critical errors</div>
+      <div class="metric-value bad" id="m-critical">2</div>
+      <div class="metric-sub">need attention</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+
+    <div class="card">
+      <div class="card-title"><i class="ti ti-users" aria-hidden="true"></i> Agent status</div>
+      <div class="agent-list" id="agent-list">
+        <div class="agent-row" onclick="openFlag('Sara M.')">
+          <div class="agent-avatar av-green">SM</div>
+          <div class="agent-info">
+            <div class="agent-name">Sara M.</div>
+            <div class="agent-status">On call · 4m 12s</div>
+          </div>
+          <span class="agent-score score-good">92%</span>
+          <button class="flag-btn" onclick="event.stopPropagation();openFlag('Sara M.')"><i class="ti ti-flag" aria-hidden="true"></i></button>
+        </div>
+        <div class="agent-row" onclick="openFlag('Ahmed K.')">
+          <div class="agent-avatar av-amber">AK</div>
+          <div class="agent-info">
+            <div class="agent-name">Ahmed K.</div>
+            <div class="agent-status">On call · 1m 58s</div>
+          </div>
+          <span class="agent-score score-warn">71%</span>
+          <button class="flag-btn" onclick="event.stopPropagation();openFlag('Ahmed K.')"><i class="ti ti-flag" aria-hidden="true"></i></button>
+        </div>
+        <div class="agent-row" onclick="openFlag('Nour H.')">
+          <div class="agent-avatar av-red">NH</div>
+          <div class="agent-info">
+            <div class="agent-name">Nour H.</div>
+            <div class="agent-status">On call · 7m 03s</div>
+          </div>
+          <span class="agent-score score-bad">58%</span>
+          <button class="flag-btn" onclick="event.stopPropagation();openFlag('Nour H.')"><i class="ti ti-flag" aria-hidden="true"></i></button>
+        </div>
+        <div class="agent-row" onclick="openFlag('Layla R.')">
+          <div class="agent-avatar av-green">LR</div>
+          <div class="agent-info">
+            <div class="agent-name">Layla R.</div>
+            <div class="agent-status">Wrap-up</div>
+          </div>
+          <span class="agent-score score-good">88%</span>
+          <button class="flag-btn" onclick="event.stopPropagation();openFlag('Layla R.')"><i class="ti ti-flag" aria-hidden="true"></i></button>
+        </div>
+        <div class="agent-row" onclick="openFlag('Omar S.')">
+          <div class="agent-avatar av-amber">OS</div>
+          <div class="agent-info">
+            <div class="agent-name">Omar S.</div>
+            <div class="agent-status">On call · 2m 30s</div>
+          </div>
+          <span class="agent-score score-warn">74%</span>
+          <button class="flag-btn" onclick="event.stopPropagation();openFlag('Omar S.')"><i class="ti ti-flag" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><i class="ti ti-bell" aria-hidden="true"></i> Live error feed</div>
+      <div class="error-feed" id="error-feed">
+        <div class="error-item sev-high">
+          <i class="ti ti-alert-triangle error-icon" style="color:#E24B4A" aria-hidden="true"></i>
+          <div class="error-text">
+            <div class="error-agent">Nour H. <span class="error-badge badge-high">high</span></div>
+            <div class="error-desc">Wrong refund policy quoted to customer</div>
+          </div>
+          <div class="error-time">2m ago</div>
+        </div>
+        <div class="error-item sev-high">
+          <i class="ti ti-alert-triangle error-icon" style="color:#E24B4A" aria-hidden="true"></i>
+          <div class="error-text">
+            <div class="error-agent">Ahmed K. <span class="error-badge badge-high">high</span></div>
+            <div class="error-desc">Did not verify customer identity</div>
+          </div>
+          <div class="error-time">8m ago</div>
+        </div>
+        <div class="error-item sev-med">
+          <i class="ti ti-info-circle error-icon" style="color:#EF9F27" aria-hidden="true"></i>
+          <div class="error-text">
+            <div class="error-agent">Omar S. <span class="error-badge badge-med">medium</span></div>
+            <div class="error-desc">Missed upsell opportunity on call</div>
+          </div>
+          <div class="error-time">15m ago</div>
+        </div>
+        <div class="error-item sev-low">
+          <i class="ti ti-check error-icon" style="color:#1D9E75" aria-hidden="true"></i>
+          <div class="error-text">
+            <div class="error-agent">Ahmed K. <span class="error-badge badge-low">low</span></div>
+            <div class="error-desc">Slight hold time without warning</div>
+          </div>
+          <div class="error-time">22m ago</div>
+        </div>
+        <div class="error-item sev-med">
+          <i class="ti ti-info-circle error-icon" style="color:#EF9F27" aria-hidden="true"></i>
+          <div class="error-text">
+            <div class="error-agent">Nour H. <span class="error-badge badge-med">medium</span></div>
+            <div class="error-desc">Incorrect escalation procedure</div>
+          </div>
+          <div class="error-time">31m ago</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card" style="margin-bottom: 1rem;">
+    <div class="card-title"><i class="ti ti-chart-bar" aria-hidden="true"></i> Top error patterns today</div>
+    <div class="pattern-row" id="pattern-row">
+      <div class="pattern-item">
+        <span class="pattern-label">Wrong policy info</span>
+        <div class="pattern-bar-wrap"><div class="pattern-bar" style="width:80%;background:#E24B4A;"></div></div>
+        <span class="pattern-count">8</span>
+      </div>
+      <div class="pattern-item">
+        <span class="pattern-label">No ID verification</span>
+        <div class="pattern-bar-wrap"><div class="pattern-bar" style="width:60%;background:#EF9F27;"></div></div>
+        <span class="pattern-count">6</span>
+      </div>
+      <div class="pattern-item">
+        <span class="pattern-label">Poor hold etiquette</span>
+        <div class="pattern-bar-wrap"><div class="pattern-bar" style="width:40%;background:#EF9F27;"></div></div>
+        <span class="pattern-count">4</span>
+      </div>
+      <div class="pattern-item">
+        <span class="pattern-label">Missed upsell</span>
+        <div class="pattern-bar-wrap"><div class="pattern-bar" style="width:30%;background:#378ADD;"></div></div>
+        <span class="pattern-count">3</span>
+      </div>
+      <div class="pattern-item">
+        <span class="pattern-label">Wrong escalation</span>
+        <div class="pattern-bar-wrap"><div class="pattern-bar" style="width:20%;background:#7F77DD;"></div></div>
+        <span class="pattern-count">2</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="flag-modal" id="flagModal">
+  <div class="modal-box">
+    <div class="modal-title"><i class="ti ti-flag" style="color:#E24B4A;margin-right:6px" aria-hidden="true"></i>Flag an error</div>
+    <div class="modal-field">
+      <label>Agent</label>
+      <select id="modal-agent">
+        <option>Sara M.</option>
+        <option>Ahmed K.</option>
+        <option>Nour H.</option>
+        <option>Layla R.</option>
+        <option>Omar S.</option>
+      </select>
+    </div>
+    <div class="modal-field">
+      <label>Error type</label>
+      <select id="modal-type">
+        <option>Wrong policy information</option>
+        <option>No ID verification</option>
+        <option>Poor hold etiquette</option>
+        <option>Missed upsell</option>
+        <option>Wrong escalation</option>
+        <option>Unprofessional tone</option>
+        <option>Other</option>
+      </select>
+    </div>
+    <div class="modal-field">
+      <label>Severity</label>
+      <select id="modal-sev">
+        <option>High — needs immediate correction</option>
+        <option>Medium — address before next call</option>
+        <option>Low — log for coaching session</option>
+      </select>
+    </div>
+    <div class="modal-field">
+      <label>Notes (optional)</label>
+      <textarea id="modal-notes" placeholder="Describe what you heard..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeFlag()">Cancel</button>
+      <button class="btn-primary" onclick="submitFlag()"><i class="ti ti-send" aria-hidden="true"></i> Send to team leader</button>
+    </div>
+  </div>
+</div>
+
+<div class="notif" id="notif"><i class="ti ti-check" aria-hidden="true"></i> <span id="notif-text">Flag sent to team leader</span></div>
+
+<script>
+function pad(n){return String(n).padStart(2,'0')}
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clock').textContent=pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+}
+updateClock();
+setInterval(updateClock,1000);
+
+let flagAgent='';
+function openFlag(name){
+  flagAgent=name;
+  document.getElementById('modal-agent').value=name;
+  document.getElementById('flagModal').classList.add('open');
+}
+function closeFlag(){
+  document.getElementById('flagModal').classList.remove('open');
+  document.getElementById('modal-notes').value='';
+}
+function submitFlag(){
+  const agent=document.getElementById('modal-agent').value;
+  const type=document.getElementById('modal-type').value;
+  const sev=document.getElementById('modal-sev').value;
+  closeFlag();
+  const sevKey=sev.startsWith('High')?'high':sev.startsWith('Medium')?'med':'low';
+  const feed=document.getElementById('error-feed');
+  const item=document.createElement('div');
+  item.className='error-item sev-'+sevKey;
+  const iconColor=sevKey==='high'?'#E24B4A':sevKey==='med'?'#EF9F27':'#1D9E75';
+  const iconClass=sevKey==='high'?'ti-alert-triangle':sevKey==='med'?'ti-info-circle':'ti-check';
+  const badgeClass='badge-'+(sevKey==='high'?'high':sevKey==='med'?'med':'low');
+  item.innerHTML=`<i class="ti ${iconClass} error-icon" style="color:${iconColor}" aria-hidden="true"></i><div class="error-text"><div class="error-agent">${agent} <span class="error-badge ${badgeClass}">${sevKey}</span></div><div class="error-desc">${type}</div></div><div class="error-time">just now</div>`;
+  feed.prepend(item);
+  const mf=parseInt(document.getElementById('m-flags').textContent)+1;
+  document.getElementById('m-flags').textContent=mf;
+  if(sevKey==='high'){
+    const mc=parseInt(document.getElementById('m-critical').textContent)+1;
+    document.getElementById('m-critical').textContent=mc;
+  }
+  showNotif('Flag sent to team leader · '+agent);
+}
+function showNotif(msg){
+  const n=document.getElementById('notif');
+  document.getElementById('notif-text').textContent=msg;
+  n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'),3000);
+}
+document.getElementById('flagModal').addEventListener('click',function(e){
+  if(e.target===this)closeFlag();
+});
+let callCount=47;
+setInterval(()=>{
+  callCount++;
+  document.getElementById('m-calls').textContent=callCount;
+},18000);
+</script>
